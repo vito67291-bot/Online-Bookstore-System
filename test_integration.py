@@ -3,10 +3,9 @@ import json, os, pathlib, secrets, shutil, socket, subprocess, sys, tempfile, ti
 import pymysql
 P=pathlib.Path(__file__).resolve().parent
 def find_mysqld():
-    # 优先使用环境变量指定的 mysqld，其次检查本机常见安装路径，便于在不同电脑复测
+    # 优先使用环境变量指定的 mysqld，其次检查本机常见安装路径
     for item in (os.environ.get("BOOKSTORE_MYSQLD"),
                  r'C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqld.exe',
-                 r'E:\MySQL\MySQL Server 8.0\bin\mysqld.exe',
                  shutil.which("mysqld")):
         if item and pathlib.Path(item).exists(): return pathlib.Path(item)
     raise SystemExit("MySQL binary unavailable; set BOOKSTORE_MYSQLD")
