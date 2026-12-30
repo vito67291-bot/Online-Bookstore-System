@@ -195,6 +195,63 @@ def cancel(order_id):
         db().rollback();flash(str(e) if isinstance(e,ValueError) else "取消失败，已回滚。")
     return redirect(url_for("orders"))
 
+@app.route("/admin")
+@admin_required
+def admin():
+    return page("admin",books=query("SELECT b.*,c.name AS category FROM books b JOIN categories c ON c.id=b.category_id ORDER BY b.id"),
+      categories=query("SELECT * FROM categories"),publishers=query("SELECT * FROM publishers"), authors=query("SELECT * FROM authors ORDER BY name"),
+      orders=query("SELECT o.*,u.username FROM v_order_summary o JOIN users u ON o.user_id=u.id ORDER BY o.id DESC"),
+      sales=query("SELECT c.name, SUM(i.quantity) sold,SUM(i.quantity*i.unit_price) revenue FROM order_items i JOIN orders o ON i.order_id=o.id JOIN books b ON b.id=i.book_id JOIN categories c ON c.id=b.category_id WHERE o.status!='cancelled' GROUP BY c.id,c.name ORDER BY revenue DESC"),
+      logs=query("SELECT l.*,b.title FROM inventory_log l JOIN books b ON b.id=l.book_id ORDER BY l.id DESC LIMIT 20"))
+
+@app.post("/admin/reference/<kind>")
+@admin_required
+def add_reference(kind):
+    statements={"category":"INSERT INTO categories(name) VALUES(%s)",
+                "publisher":"INSERT INTO publishers(name) VALUES(%s)",
+                "author":"INSERT INTO authors(name) VALUES(%s)"}
+    if kind not in statements: abort(404)
+    name=request.form.get("name","").strip()
+    try:
+        if not name or len(name)>(60 if kind=="category" else 100): raise ValueError()
+        execute(statements[kind],(name,));db().commit();flash("基础资料已新增。")
+    except (ValueError,pymysql.MySQLError):
+        db().rollback();flash("新增失败，请检查名称或重复记录。")
+    return redirect(url_for("admin"))
+
+@app.post("/admin/book")
+@admin_required
+def add_book():
+    try:
+        isbn=request.form["isbn"].strip();title=request.form["title"].strip()
+        price=Decimal(request.form["price"]);stock=int(request.form["stock"])
+        if not isbn or not title or not price.is_finite() or price<0 or stock<0: raise ValueError("图书数据无效")
+        book_id=execute("INSERT INTO books(isbn,title,category_id,publisher_id,price,stock,description) VALUES(%s,%s,%s,%s,%s,%s,%s)",(isbn,title,request.form["category_id"],request.form["publisher_id"],price,stock,request.form.get("description","")))
+        for author_id in set(request.form.getlist("author_ids")):
+            execute("INSERT INTO book_authors VALUES(%s,%s)",(book_id,int(author_id)))
+        db().commit();flash("新增图书成功。")
+    except (ValueError,InvalidOperation,pymysql.MySQLError):
+        db().rollback();flash("新增失败，请检查 ISBN、价格、库存和分类。")
+    return redirect(url_for("admin"))
+
+@app.post("/admin/book/<int:book_id>")
+@admin_required
+def edit_book(book_id):
+    try:
+        price=Decimal(request.form["price"]);stock=int(request.form["stock"]);active=1 if request.form.get("active") else 0
+        if not price.is_finite() or price<0 or stock<0: raise ValueError()
+        execute("UPDATE books SET price=%s,stock=%s,active=%s WHERE id=%s",(price,stock,active,book_id))
+        db().commit();flash("图书已更新。")
+    except (ValueError,InvalidOperation,pymysql.MySQLError):
+        db().rollback();flash("修改失败。")
+    return redirect(url_for("admin"))
+
+@app.post("/admin/orders/<int:order_id>")
+@admin_required
+def advance(order_id):
+    execute("UPDATE orders SET status=CASE status WHEN 'placed' THEN 'shipped' WHEN 'shipped' THEN 'completed' ELSE status END WHERE id=%s AND status IN ('placed','shipped')",(order_id,))
+    db().commit();return redirect(url_for("admin"))
+
 if __name__=="__main__":
     if len(sys.argv)>1 and sys.argv[1]=="create-admin":
         with app.app_context():

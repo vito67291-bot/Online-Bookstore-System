@@ -70,3 +70,29 @@ CREATE TABLE IF NOT EXISTS inventory_log (
   changed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY(book_id) REFERENCES books(id)
 ) ENGINE=InnoDB;
+CREATE OR REPLACE VIEW v_book_catalog AS
+SELECT b.id,b.isbn,b.title,c.name AS category,p.name AS publisher,b.price,b.stock,b.description,b.active,
+       COALESCE((SELECT GROUP_CONCAT(a.name ORDER BY a.name SEPARATOR '、') FROM book_authors ba JOIN authors a ON a.id=ba.author_id WHERE ba.book_id=b.id),'') AS authors
+FROM books b JOIN categories c ON b.category_id=c.id JOIN publishers p ON b.publisher_id=p.id;
+CREATE OR REPLACE VIEW v_order_summary AS
+SELECT o.id,o.user_id,o.status,o.created_at,o.recipient,o.shipping_address,
+       COALESCE(SUM(i.quantity*i.unit_price),0) AS total,
+       COALESCE(SUM(i.quantity),0) AS total_quantity
+FROM orders o LEFT JOIN order_items i ON i.order_id=o.id
+GROUP BY o.id,o.user_id,o.status,o.created_at,o.recipient,o.shipping_address;
+DELIMITER //
+CREATE TRIGGER trg_stock_audit AFTER UPDATE ON books FOR EACH ROW
+BEGIN
+  IF OLD.stock <> NEW.stock THEN
+    INSERT INTO inventory_log(book_id,old_stock,new_stock) VALUES(NEW.id,OLD.stock,NEW.stock);
+  END IF;
+END//
+CREATE PROCEDURE sp_sales_by_category(IN p_start DATETIME, IN p_end DATETIME)
+BEGIN
+  SELECT c.name, SUM(i.quantity) AS sold, SUM(i.quantity*i.unit_price) AS revenue
+  FROM order_items i JOIN orders o ON i.order_id=o.id JOIN books b ON b.id=i.book_id
+  JOIN categories c ON c.id=b.category_id
+  WHERE o.status IN ('placed','shipped','completed') AND o.created_at>=p_start AND o.created_at<p_end
+  GROUP BY c.id,c.name ORDER BY revenue DESC;
+END//
+DELIMITER ;
