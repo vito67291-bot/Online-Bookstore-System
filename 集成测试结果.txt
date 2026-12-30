@@ -1,60 +1,9 @@
-【已有测试记录】原测试环境：本机 E 盘 MySQL 8.0.46 独立临时实例测试。原 MySQL80 服务及原数据库未修改。
-Isolated MySQL data directory initialized
-MYSQL_VERSION 8.0.46
-PASS 10 tables
-PASS 2 views
-PASS stock trigger
-PASS sales procedure
-PASS seed catalog
-PASS catalog page
-PASS search
-PASS customer registration
-PASS customer login
-PASS customer denied admin
-PASS cart page
-PASS add cart
-PASS cart quantity
-PASS checkout
-PASS stock decreased
-PASS order amount accurate
-PASS checkout clears cart
-PASS order page
-PASS order detail
-PASS cancel
-PASS stock restored
-PASS cancel state
-PASS no duplicate restock
-PASS inventory trigger records
-PASS insufficient stock rolls back order
-PASS rollback restores first item stock
-PASS rollback retains cart
-PASS admin stock and sales page
-PASS edit book
-PASS historical price preserved
-PASS CSRF guard
-PASS foreign key constraint
-PASS CHECK stock constraint
-PASS stored procedure executes
-ALL INTEGRATION CHECKS PASSED
+集成测试环境：Windows；Python 3.13.7 虚拟环境（Flask 3.1.3、PyMySQL 1.2.4、cryptography 51.0.1）；
+              MySQL 8.0.46（C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqld.exe），
+              独立临时数据目录与随机本机端口，测试后关闭并清理，未修改本机 MySQL80 服务与原数据库。
+测试命令：.venv\Scripts\python.exe test_integration.py
+测试结果：47 项检查全部通过，退出码 0。
 
-
-退出码：0
-
-================================================================
-【本次复测记录】2026-12-30
-测试对象：全部成员模块合入后的 main 分支（a571d75）及完整参考工程工作副本
-复测环境：Windows；Python 3.13.7 虚拟环境（Flask 3.1.3、PyMySQL 1.2.4、cryptography 51.0.1）；
-          MySQL 8.0.46（C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqld.exe）。
-          测试脚本优先读取环境变量 BOOKSTORE_MYSQLD，并自动探测本机常见 mysqld 安装路径；
-          继续使用独立临时数据目录与随机本机端口，测试后关闭并清理，未修改本机 MySQL80 服务与原数据库。
-1. 完整参考工程（仅将工作副本 mysqld 路径调整为本机路径）：34 项检查全部通过，退出码 0。
-2. 合并后的分支（仓库根目录执行 .venv\Scripts\python.exe test_integration.py）：47 项检查全部通过，退出码 0。
-   在原有 34 项基础上新增端到端检查 13 项：顾客下单、订单金额、待发货状态、顾客查看订单、
-   管理员发货、已发货状态、管理员查看订单详情、顾客/管理员看到已发货、已发货订单不可取消、
-   管理员完成订单、已完成状态、顾客看到已完成。
-说明：报告截图与上方原测试记录为已有材料，保留原环境（E 盘 MySQL 8.0.46）记录。
-
-本次合并分支实测输出：
 Isolated MySQL data directory initialized
 MYSQL_VERSION 8.0.46
 PASS 10 tables
